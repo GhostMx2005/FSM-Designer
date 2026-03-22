@@ -1,0 +1,1123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FSM Designer</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:       #0a0c10;
+    --surface:  #111520;
+    --border:   #1e2535;
+    --accent:   #00f5c4;
+    --accent2:  #00aaff;
+    --danger:   #ff3e6c;
+    --warn:     #ffc247;
+    --text:     #c8d6e5;
+    --dim:      #4a5568;
+    --state-fill: #141c2e;
+    --state-stroke: #00f5c4;
+    --accept-fill: #0d1f18;
+    --start-color: #ffc247;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Rajdhani', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* ─── HEADER ─── */
+  header {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 10px 20px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+    position: relative;
+    z-index: 10;
+  }
+  header::after {
+    content: '';
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--accent), var(--accent2), transparent);
+  }
+  .logo {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 18px;
+    color: var(--accent);
+    letter-spacing: 2px;
+    white-space: nowrap;
+  }
+  .logo span { color: var(--accent2); }
+
+  /* ─── TOOLBAR ─── */
+  .toolbar {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    flex-wrap: wrap;
+    flex: 1;
+  }
+  .tb-sep {
+    width: 1px;
+    height: 28px;
+    background: var(--border);
+    margin: 0 4px;
+  }
+  .tb-btn {
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    padding: 6px 14px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--dim);
+    border-radius: 3px;
+    cursor: pointer;
+    transition: all 0.15s;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+  }
+  .tb-btn:hover { border-color: var(--accent); color: var(--accent); background: rgba(0,245,196,0.05); }
+  .tb-btn.active { border-color: var(--accent); color: var(--bg); background: var(--accent); }
+  .tb-btn.danger:hover { border-color: var(--danger); color: var(--danger); background: rgba(255,62,108,0.05); }
+  .tb-btn.warn-btn:hover { border-color: var(--warn); color: var(--warn); background: rgba(255,194,71,0.05); }
+  .tb-btn svg { width: 14px; height: 14px; }
+
+  .status-bar {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    color: var(--dim);
+    margin-left: auto;
+    white-space: nowrap;
+  }
+  .status-bar span { color: var(--accent); }
+
+  /* ─── MAIN LAYOUT ─── */
+  .main {
+    display: flex;
+    flex: 1;
+    overflow: hidden;
+  }
+
+  /* ─── CANVAS ─── */
+  #canvas-wrap {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+    background:
+      radial-gradient(ellipse at 20% 20%, rgba(0,245,196,0.04) 0%, transparent 60%),
+      radial-gradient(ellipse at 80% 80%, rgba(0,170,255,0.04) 0%, transparent 60%),
+      var(--bg);
+  }
+  /* dot grid */
+  #canvas-wrap::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image: radial-gradient(circle, rgba(255,255,255,0.06) 1px, transparent 1px);
+    background-size: 32px 32px;
+    pointer-events: none;
+  }
+  #canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    cursor: crosshair;
+  }
+  #canvas.mode-select { cursor: default; }
+  #canvas.mode-transition { cursor: cell; }
+  #canvas.mode-delete { cursor: not-allowed; }
+
+  /* ─── SIDEBAR ─── */
+  .sidebar {
+    width: 240px;
+    background: var(--surface);
+    border-left: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    overflow: hidden;
+  }
+  .sidebar-section {
+    border-bottom: 1px solid var(--border);
+    padding: 14px;
+  }
+  .sidebar-title {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: var(--dim);
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+  .prop-row {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-bottom: 10px;
+  }
+  .prop-label {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--dim);
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+  }
+  .prop-input {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 13px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 6px 10px;
+    border-radius: 3px;
+    outline: none;
+    width: 100%;
+    transition: border-color 0.15s;
+  }
+  .prop-input:focus { border-color: var(--accent); }
+  .prop-checkbox-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+    cursor: pointer;
+  }
+  .prop-checkbox-row input[type=checkbox] {
+    accent-color: var(--accent);
+    width: 14px; height: 14px;
+    cursor: pointer;
+  }
+  .prop-checkbox-row label {
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    user-select: none;
+  }
+  .prop-btn {
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    padding: 7px 12px;
+    border: 1px solid var(--accent);
+    background: transparent;
+    color: var(--accent);
+    border-radius: 3px;
+    cursor: pointer;
+    width: 100%;
+    transition: all 0.15s;
+    margin-top: 4px;
+  }
+  .prop-btn:hover { background: var(--accent); color: var(--bg); }
+  .prop-btn.danger { border-color: var(--danger); color: var(--danger); }
+  .prop-btn.danger:hover { background: var(--danger); color: #fff; }
+
+  /* state list */
+  .state-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 10px;
+  }
+  .state-list::-webkit-scrollbar { width: 4px; }
+  .state-list::-webkit-scrollbar-track { background: transparent; }
+  .state-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+  .state-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 10px;
+    border: 1px solid transparent;
+    border-radius: 3px;
+    cursor: pointer;
+    margin-bottom: 3px;
+    transition: all 0.12s;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .state-item:hover { border-color: var(--border); background: rgba(255,255,255,0.03); }
+  .state-item.selected { border-color: var(--accent); background: rgba(0,245,196,0.07); color: var(--accent); }
+  .state-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    border: 1.5px solid var(--accent);
+    flex-shrink: 0;
+  }
+  .state-dot.accept { background: var(--accent); }
+  .state-dot.start { border-color: var(--warn); background: var(--warn); }
+
+  /* ─── MODAL ─── */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.7);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s;
+  }
+  .modal-overlay.show { opacity: 1; pointer-events: all; }
+  .modal {
+    background: var(--surface);
+    border: 1px solid var(--accent);
+    border-radius: 6px;
+    padding: 24px;
+    width: 320px;
+    box-shadow: 0 0 40px rgba(0,245,196,0.15);
+    transform: translateY(10px);
+    transition: transform 0.2s;
+  }
+  .modal-overlay.show .modal { transform: translateY(0); }
+  .modal h3 {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 14px;
+    color: var(--accent);
+    letter-spacing: 1px;
+    margin-bottom: 16px;
+  }
+  .modal-btns {
+    display: flex;
+    gap: 8px;
+    margin-top: 16px;
+    justify-content: flex-end;
+  }
+  .modal-btn {
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    padding: 7px 18px;
+    border-radius: 3px;
+    border: 1px solid;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .modal-btn.cancel { border-color: var(--border); background: transparent; color: var(--dim); }
+  .modal-btn.cancel:hover { border-color: var(--dim); color: var(--text); }
+  .modal-btn.confirm { border-color: var(--accent); background: var(--accent); color: var(--bg); }
+  .modal-btn.confirm:hover { background: transparent; color: var(--accent); }
+
+  /* ─── TOAST ─── */
+  #toast {
+    position: fixed;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: var(--surface);
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 12px;
+    padding: 8px 18px;
+    border-radius: 3px;
+    opacity: 0;
+    transition: all 0.3s;
+    pointer-events: none;
+    z-index: 200;
+    white-space: nowrap;
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  .hint {
+    font-size: 12px;
+    color: var(--dim);
+    font-style: italic;
+    padding: 10px 14px;
+    line-height: 1.5;
+  }
+
+  /* simulate panel */
+  .sim-input-row {
+    display: flex;
+    gap: 6px;
+  }
+  .sim-input-row .prop-input { flex: 1; }
+  .sim-run-btn {
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    padding: 0 12px;
+    border: 1px solid var(--accent2);
+    background: transparent;
+    color: var(--accent2);
+    border-radius: 3px;
+    cursor: pointer;
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+  .sim-run-btn:hover { background: var(--accent2); color: var(--bg); }
+  .sim-result {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 12px;
+    margin-top: 8px;
+    padding: 8px;
+    border-radius: 3px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    min-height: 28px;
+    word-break: break-all;
+  }
+  .sim-result.accept { border-color: var(--accent); color: var(--accent); }
+  .sim-result.reject { border-color: var(--danger); color: var(--danger); }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div class="logo">FSM<span>.</span>DESIGNER</div>
+  <div class="toolbar">
+    <button class="tb-btn active" id="btn-select" onclick="setMode('select')" title="Select/Move (S)">
+      <svg viewBox="0 0 16 16" fill="currentColor"><path d="M2 2l6 12 2-5 5-2z"/></svg> SELECT
+    </button>
+    <button class="tb-btn" id="btn-state" onclick="setMode('state')" title="Add State (A)">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="M8 5v6M5 8h6"/></svg> ADD STATE
+    </button>
+    <button class="tb-btn" id="btn-transition" onclick="setMode('transition')" title="Add Transition (T)">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 8h10M9 5l3 3-3 3"/></svg> TRANSITION
+    </button>
+    <div class="tb-sep"></div>
+    <button class="tb-btn warn-btn" id="btn-start" onclick="markStart()" title="Mark as start state">
+      <svg viewBox="0 0 16 16" fill="currentColor"><path d="M3 8l10-5v10z"/></svg> START
+    </button>
+    <button class="tb-btn warn-btn" id="btn-accept" onclick="toggleAccept()">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><circle cx="8" cy="8" r="3.5"/></svg> ACCEPT
+    </button>
+    <div class="tb-sep"></div>
+    <button class="tb-btn danger" onclick="deleteSelected()" title="Delete (Del)">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 5h10M6 5V3h4v2M5 5l.5 8h5l.5-8"/></svg> DELETE
+    </button>
+    <button class="tb-btn danger" onclick="clearAll()">CLEAR ALL</button>
+    <div class="tb-sep"></div>
+    <button class="tb-btn" onclick="exportSVG()">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 12h10M8 3v7M5 7l3 3 3-3"/></svg> EXPORT
+    </button>
+  </div>
+  <div class="status-bar" id="status-bar">MODE: <span>SELECT</span></div>
+</header>
+
+<!-- MAIN -->
+<div class="main">
+  <div id="canvas-wrap">
+    <canvas id="canvas"></canvas>
+  </div>
+
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+    <div class="sidebar-section">
+      <div class="sidebar-title">Properties</div>
+      <div id="no-selection" class="hint">Click a state or transition to edit its properties.</div>
+      <div id="state-props" style="display:none">
+        <div class="prop-row">
+          <div class="prop-label">State Label</div>
+          <input class="prop-input" id="prop-name" type="text" maxlength="10" placeholder="q0">
+        </div>
+        <label class="prop-checkbox-row">
+          <input type="checkbox" id="prop-start"> <label for="prop-start">Start State</label>
+        </label>
+        <label class="prop-checkbox-row">
+          <input type="checkbox" id="prop-accept"> <label for="prop-accept">Accept State</label>
+        </label>
+        <button class="prop-btn" onclick="applyStateProps()">APPLY</button>
+        <button class="prop-btn danger" onclick="deleteSelected()">DELETE STATE</button>
+      </div>
+      <div id="trans-props" style="display:none">
+        <div class="prop-row">
+          <div class="prop-label">Symbol(s)</div>
+          <input class="prop-input" id="prop-symbol" type="text" placeholder="a,b,ε">
+        </div>
+        <button class="prop-btn" onclick="applyTransProps()">APPLY</button>
+        <button class="prop-btn danger" onclick="deleteSelected()">DELETE TRANSITION</button>
+      </div>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-title">Simulate</div>
+      <div class="sim-input-row">
+        <input class="prop-input" id="sim-input" type="text" placeholder="Input string…">
+        <button class="sim-run-btn" onclick="simulate()">RUN</button>
+      </div>
+      <div class="sim-result" id="sim-result">─</div>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-title">States</div>
+    </div>
+    <div class="state-list" id="state-list"></div>
+
+    <div class="hint" style="margin-top:auto">
+      <b style="color:var(--text)">Shortcuts:</b><br>
+      S — Select &nbsp; A — Add State<br>
+      T — Transition &nbsp; Del — Delete<br>
+      Drag to move states
+    </div>
+  </div>
+</div>
+
+<!-- TRANSITION MODAL -->
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <h3>// NEW TRANSITION</h3>
+    <div class="prop-row">
+      <div class="prop-label">Transition Symbol(s)</div>
+      <input class="prop-input" id="modal-symbol" type="text" placeholder="a,b or ε" autofocus>
+    </div>
+    <div class="prop-label" style="font-size:11px;color:var(--dim);margin-top:4px">
+      Separate multiple symbols with commas
+    </div>
+    <div class="modal-btns">
+      <button class="modal-btn cancel" onclick="closeModal()">CANCEL</button>
+      <button class="modal-btn confirm" onclick="confirmTransition()">CREATE</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ─────────────────────────────────────────────
+//  STATE
+// ─────────────────────────────────────────────
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+const wrap = document.getElementById('canvas-wrap');
+
+let states = [];       // { id, x, y, label, isStart, isAccept }
+let transitions = [];  // { id, from, to, symbol, curve }
+let selected = null;   // { type:'state'|'transition', id }
+let mode = 'select';
+let stateCounter = 0;
+let transCounter = 0;
+
+// transition drawing temp state
+let transFrom = null;
+
+// drag state
+let dragging = null;
+let dragOX = 0, dragOY = 0;
+
+// colors
+const C = {
+  bg: '#0a0c10',
+  surface: '#111520',
+  border: '#1e2535',
+  accent: '#00f5c4',
+  accent2: '#00aaff',
+  danger: '#ff3e6c',
+  warn: '#ffc247',
+  text: '#c8d6e5',
+  dim: '#4a5568',
+  stateFill: '#141c2e',
+  acceptFill: '#0d1f18',
+};
+
+const R = 32; // state radius
+
+// ─────────────────────────────────────────────
+//  CANVAS RESIZE
+// ─────────────────────────────────────────────
+function resize() {
+  canvas.width = wrap.clientWidth * devicePixelRatio;
+  canvas.height = wrap.clientHeight * devicePixelRatio;
+  canvas.style.width = wrap.clientWidth + 'px';
+  canvas.style.height = wrap.clientHeight + 'px';
+  ctx.scale(devicePixelRatio, devicePixelRatio);
+  draw();
+}
+window.addEventListener('resize', resize);
+resize();
+
+// ─────────────────────────────────────────────
+//  DRAW
+// ─────────────────────────────────────────────
+function draw() {
+  const W = wrap.clientWidth, H = wrap.clientHeight;
+  ctx.clearRect(0, 0, W, H);
+
+  // draw transitions first
+  transitions.forEach(t => drawTransition(t));
+
+  // draw states
+  states.forEach(s => drawState(s));
+}
+
+function drawState(s) {
+  const sel = selected && selected.type === 'state' && selected.id === s.id;
+  const isTransFrom = transFrom && transFrom.id === s.id;
+
+  ctx.save();
+
+  // glow
+  if (sel || isTransFrom) {
+    ctx.shadowColor = isTransFrom ? C.accent2 : C.accent;
+    ctx.shadowBlur = 20;
+  }
+
+  // outer ring for accept state
+  if (s.isAccept) {
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, R + 7, 0, Math.PI * 2);
+    ctx.strokeStyle = sel ? C.accent : C.accent;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  }
+
+  // fill
+  ctx.beginPath();
+  ctx.arc(s.x, s.y, R, 0, Math.PI * 2);
+  ctx.fillStyle = s.isAccept ? C.acceptFill : C.stateFill;
+  ctx.fill();
+
+  // stroke
+  ctx.strokeStyle = sel ? C.accent : (isTransFrom ? C.accent2 : (s.isStart ? C.warn : C.accent));
+  ctx.lineWidth = sel ? 2 : 1.5;
+  ctx.stroke();
+
+  ctx.restore();
+
+  // start arrow
+  if (s.isStart) {
+    ctx.save();
+    ctx.strokeStyle = C.warn;
+    ctx.fillStyle = C.warn;
+    ctx.lineWidth = 2;
+    const ax = s.x - R - 28, ay = s.y;
+    ctx.beginPath();
+    ctx.moveTo(ax, ay);
+    ctx.lineTo(s.x - R - 2, ay);
+    ctx.stroke();
+    drawArrowHead(s.x - R - 2, ay, 0);
+    ctx.restore();
+  }
+
+  // label
+  ctx.save();
+  ctx.font = `bold 14px 'Share Tech Mono', monospace`;
+  ctx.fillStyle = sel ? C.accent : C.text;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(s.label, s.x, s.y);
+  ctx.restore();
+}
+
+function drawTransition(t) {
+  const from = states.find(s => s.id === t.from);
+  const to   = states.find(s => s.id === t.to);
+  if (!from || !to) return;
+
+  const sel = selected && selected.type === 'transition' && selected.id === t.id;
+  const color = sel ? C.accent2 : C.dim;
+
+  ctx.save();
+  if (sel) { ctx.shadowColor = C.accent2; ctx.shadowBlur = 10; }
+  ctx.strokeStyle = color;
+  ctx.fillStyle = color;
+  ctx.lineWidth = sel ? 2 : 1.5;
+
+  if (from.id === to.id) {
+    // self-loop
+    const lx = from.x, ly = from.y - R - 10;
+    const r = 22;
+    ctx.beginPath();
+    ctx.arc(lx, ly - r, r, 0.4, Math.PI * 2 - 0.4);
+    ctx.stroke();
+    // arrowhead at end
+    const ex = lx + r * Math.sin(0.4), ey = ly - r + r * (1 - Math.cos(0.4));
+    drawArrowHead(ex, ey, 1.2);
+
+    // label
+    ctx.font = `13px 'Share Tech Mono', monospace`;
+    ctx.fillStyle = sel ? C.accent2 : C.text;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'bottom';
+    ctx.fillText(t.symbol || 'ε', lx, ly - r * 2 - 6);
+  } else {
+    // check if reverse transition exists
+    const hasReverse = transitions.some(x => x.from === t.to && x.to === t.from && x.id !== t.id);
+    const curve = hasReverse ? 40 : (t.curve || 0);
+
+    const dx = to.x - from.x, dy = to.y - from.y;
+    const dist = Math.sqrt(dx*dx + dy*dy);
+    const nx = -dy / dist, ny = dx / dist;
+    const cx = (from.x + to.x)/2 + nx * curve;
+    const cy = (from.y + to.y)/2 + ny * curve;
+
+    // angle from curve point to 'to' state edge
+    const tdx = to.x - cx, tdy = to.y - cy;
+    const tAngle = Math.atan2(tdy, tdx);
+    const ex = to.x - Math.cos(tAngle) * (R + 2);
+    const ey = to.y - Math.sin(tAngle) * (R + 2);
+
+    const fdx = from.x - cx, fdy = from.y - cy;
+    const fAngle = Math.atan2(fdy, fdx);
+    const sx = from.x - Math.cos(fAngle) * (R + 2);
+    const sy = from.y - Math.sin(fAngle) * (R + 2);
+
+    ctx.beginPath();
+    ctx.moveTo(sx, sy);
+    ctx.quadraticCurveTo(cx, cy, ex, ey);
+    ctx.stroke();
+
+    drawArrowHead(ex, ey, tAngle);
+
+    // label midpoint
+    const lx = (sx + 2*cx + ex) / 4 + nx * (curve ? 14 : 0);
+    const ly = (sy + 2*cy + ey) / 4 + ny * (curve ? 14 : (dist > 120 ? -14 : -14));
+
+    ctx.font = `13px 'Share Tech Mono', monospace`;
+    ctx.fillStyle = sel ? C.accent2 : C.text;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    // background chip
+    const label = t.symbol || 'ε';
+    const tw = ctx.measureText(label).width;
+    ctx.fillStyle = 'rgba(10,12,16,0.85)';
+    ctx.fillRect(lx - tw/2 - 4, ly - 8, tw + 8, 16);
+    ctx.fillStyle = sel ? C.accent2 : C.text;
+    ctx.fillText(label, lx, ly);
+  }
+
+  ctx.restore();
+}
+
+function drawArrowHead(x, y, angle) {
+  const size = 9;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(-size, -size * 0.45);
+  ctx.lineTo(-size, size * 0.45);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+// ─────────────────────────────────────────────
+//  MOUSE EVENTS
+// ─────────────────────────────────────────────
+function getPos(e) {
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = canvas.width / devicePixelRatio / rect.width;
+  const scaleY = canvas.height / devicePixelRatio / rect.height;
+  return {
+    x: (e.clientX - rect.left) * scaleX,
+    y: (e.clientY - rect.top)  * scaleY
+  };
+}
+
+function getStateAt(x, y) {
+  for (let i = states.length - 1; i >= 0; i--) {
+    const s = states[i];
+    const dx = x - s.x, dy = y - s.y;
+    if (dx*dx + dy*dy <= (R+10)*(R+10)) return s;
+  }
+  return null;
+}
+
+function getTransitionAt(x, y) {
+  for (let i = transitions.length - 1; i >= 0; i--) {
+    const t = transitions[i];
+    if (isNearTransition(t, x, y)) return t;
+  }
+  return null;
+}
+
+function isNearTransition(t, x, y) {
+  const from = states.find(s => s.id === t.from);
+  const to   = states.find(s => s.id === t.to);
+  if (!from || !to) return false;
+
+  if (from.id === to.id) {
+    const lx = from.x, ly = from.y - R - 32;
+    const dx = x - lx, dy = y - ly;
+    const dist = Math.abs(Math.sqrt(dx*dx+dy*dy) - 22);
+    return dist < 10;
+  }
+
+  const hasReverse = transitions.some(x2 => x2.from === t.to && x2.to === t.from && x2.id !== t.id);
+  const curve = hasReverse ? 40 : (t.curve || 0);
+  const dx = to.x - from.x, dy2 = to.y - from.y;
+  const dist = Math.sqrt(dx*dx + dy2*dy2);
+  const nx = -dy2/dist, ny = dx/dist;
+  const cx = (from.x+to.x)/2 + nx*curve;
+  const cy = (from.y+to.y)/2 + ny*curve;
+
+  // sample quadratic
+  for (let u = 0; u <= 1; u += 0.05) {
+    const bx = (1-u)*(1-u)*from.x + 2*(1-u)*u*cx + u*u*to.x;
+    const by = (1-u)*(1-u)*from.y + 2*(1-u)*u*cy + u*u*to.y;
+    if (Math.abs(bx-x) < 8 && Math.abs(by-y) < 8) return true;
+  }
+  return false;
+}
+
+canvas.addEventListener('mousedown', e => {
+  const {x, y} = getPos(e);
+  const s = getStateAt(x, y);
+
+  if (mode === 'select') {
+    if (s) {
+      dragging = s;
+      dragOX = x - s.x;
+      dragOY = y - s.y;
+      setSelected('state', s.id);
+    } else {
+      const t = getTransitionAt(x, y);
+      if (t) setSelected('transition', t.id);
+      else    clearSelected();
+    }
+  } else if (mode === 'state') {
+    if (!s) addState(x, y);
+  } else if (mode === 'transition') {
+    if (s) {
+      if (!transFrom) {
+        transFrom = s;
+        draw();
+      } else {
+        openModal(transFrom, s);
+      }
+    } else {
+      transFrom = null;
+      draw();
+    }
+  }
+});
+
+canvas.addEventListener('mousemove', e => {
+  if (dragging) {
+    const {x, y} = getPos(e);
+    dragging.x = x - dragOX;
+    dragging.y = y - dragOY;
+    draw();
+  }
+});
+
+canvas.addEventListener('mouseup', () => { dragging = null; });
+
+canvas.addEventListener('dblclick', e => {
+  if (mode !== 'select') return;
+  const {x, y} = getPos(e);
+  const s = getStateAt(x, y);
+  if (s) {
+    setSelected('state', s.id);
+    document.getElementById('prop-name').focus();
+  }
+});
+
+// ─────────────────────────────────────────────
+//  CORE OPERATIONS
+// ─────────────────────────────────────────────
+function addState(x, y) {
+  const label = 'q' + stateCounter++;
+  const s = { id: Date.now() + Math.random(), x, y, label, isStart: states.length === 0, isAccept: false };
+  states.push(s);
+  setSelected('state', s.id);
+  refreshStateList();
+  draw();
+  toast(`State "${label}" added`);
+}
+
+function deleteSelected() {
+  if (!selected) return;
+  if (selected.type === 'state') {
+    states = states.filter(s => s.id !== selected.id);
+    transitions = transitions.filter(t => t.from !== selected.id && t.to !== selected.id);
+  } else {
+    transitions = transitions.filter(t => t.id !== selected.id);
+  }
+  clearSelected();
+  refreshStateList();
+  draw();
+  toast('Deleted');
+}
+
+function markStart() {
+  if (!selected || selected.type !== 'state') { toast('Select a state first'); return; }
+  states.forEach(s => s.isStart = s.id === selected.id);
+  refreshStateList();
+  draw();
+  syncStateProps();
+}
+
+function toggleAccept() {
+  if (!selected || selected.type !== 'state') { toast('Select a state first'); return; }
+  const s = states.find(s => s.id === selected.id);
+  if (s) { s.isAccept = !s.isAccept; refreshStateList(); draw(); syncStateProps(); }
+}
+
+function clearAll() {
+  if (states.length === 0 && transitions.length === 0) return;
+  if (!confirm('Clear all states and transitions?')) return;
+  states = []; transitions = []; stateCounter = 0; transCounter = 0;
+  clearSelected(); refreshStateList(); draw(); toast('Canvas cleared');
+}
+
+// ─────────────────────────────────────────────
+//  SELECTION
+// ─────────────────────────────────────────────
+function setSelected(type, id) {
+  selected = { type, id };
+  transFrom = null;
+  updatePropsPanel();
+  refreshStateList();
+  draw();
+}
+
+function clearSelected() {
+  selected = null;
+  transFrom = null;
+  updatePropsPanel();
+  refreshStateList();
+  draw();
+}
+
+function updatePropsPanel() {
+  const noSel = document.getElementById('no-selection');
+  const statePr = document.getElementById('state-props');
+  const transPr = document.getElementById('trans-props');
+
+  if (!selected) {
+    noSel.style.display = ''; statePr.style.display = 'none'; transPr.style.display = 'none';
+    return;
+  }
+  if (selected.type === 'state') {
+    noSel.style.display = 'none'; statePr.style.display = ''; transPr.style.display = 'none';
+    syncStateProps();
+  } else {
+    noSel.style.display = 'none'; statePr.style.display = 'none'; transPr.style.display = '';
+    const t = transitions.find(x => x.id === selected.id);
+    document.getElementById('prop-symbol').value = t ? t.symbol : '';
+  }
+}
+
+function syncStateProps() {
+  const s = states.find(x => x.id === selected?.id);
+  if (!s) return;
+  document.getElementById('prop-name').value = s.label;
+  document.getElementById('prop-start').checked = s.isStart;
+  document.getElementById('prop-accept').checked = s.isAccept;
+}
+
+function applyStateProps() {
+  const s = states.find(x => x.id === selected?.id);
+  if (!s) return;
+  const newLabel = document.getElementById('prop-name').value.trim() || s.label;
+  s.label = newLabel;
+  if (document.getElementById('prop-start').checked) states.forEach(x => x.isStart = x.id === s.id);
+  else if (s.isStart) s.isStart = false;
+  s.isAccept = document.getElementById('prop-accept').checked;
+  refreshStateList(); draw(); toast('Properties updated');
+}
+
+function applyTransProps() {
+  const t = transitions.find(x => x.id === selected?.id);
+  if (!t) return;
+  t.symbol = document.getElementById('prop-symbol').value.trim() || 'ε';
+  draw(); toast('Transition updated');
+}
+
+// ─────────────────────────────────────────────
+//  MODE
+// ─────────────────────────────────────────────
+function setMode(m) {
+  mode = m;
+  transFrom = null;
+  ['select','state','transition'].forEach(x => {
+    document.getElementById('btn-' + x)?.classList.toggle('active', x === m);
+  });
+  canvas.className = 'mode-' + m;
+  const labels = { select:'SELECT', state:'ADD STATE', transition:'ADD TRANSITION' };
+  document.getElementById('status-bar').innerHTML = `MODE: <span>${labels[m]}</span>`;
+  draw();
+}
+
+// ─────────────────────────────────────────────
+//  TRANSITION MODAL
+// ─────────────────────────────────────────────
+let pendingTrans = null;
+function openModal(from, to) {
+  pendingTrans = { from, to };
+  document.getElementById('modal-symbol').value = '';
+  document.getElementById('modal').classList.add('show');
+  setTimeout(() => document.getElementById('modal-symbol').focus(), 50);
+}
+function closeModal() {
+  document.getElementById('modal').classList.remove('show');
+  pendingTrans = null;
+  transFrom = null;
+  draw();
+}
+function confirmTransition() {
+  if (!pendingTrans) return;
+  const sym = document.getElementById('modal-symbol').value.trim() || 'ε';
+  const t = { id: Date.now() + Math.random(), from: pendingTrans.from.id, to: pendingTrans.to.id, symbol: sym, curve: 0 };
+  transitions.push(t);
+  setSelected('transition', t.id);
+  closeModal();
+  refreshStateList();
+  draw();
+  toast(`Transition added: ${sym}`);
+}
+document.getElementById('modal-symbol').addEventListener('keydown', e => { if (e.key === 'Enter') confirmTransition(); });
+document.getElementById('modal').addEventListener('click', e => { if (e.target === document.getElementById('modal')) closeModal(); });
+
+// ─────────────────────────────────────────────
+//  STATE LIST
+// ─────────────────────────────────────────────
+function refreshStateList() {
+  const list = document.getElementById('state-list');
+  list.innerHTML = '';
+  states.forEach(s => {
+    const el = document.createElement('div');
+    el.className = 'state-item' + (selected && selected.type === 'state' && selected.id === s.id ? ' selected' : '');
+    const dotClass = s.isStart ? 'start' : (s.isAccept ? 'accept' : '');
+    el.innerHTML = `<div class="state-dot ${dotClass}"></div> ${s.label}${s.isStart ? ' ⬤' : ''}${s.isAccept ? ' ◎' : ''}`;
+    el.onclick = () => { setMode('select'); setSelected('state', s.id); };
+    list.appendChild(el);
+  });
+}
+
+// ─────────────────────────────────────────────
+//  SIMULATE
+// ─────────────────────────────────────────────
+function simulate() {
+  const input = document.getElementById('sim-input').value;
+  const result = document.getElementById('sim-result');
+  result.className = 'sim-result';
+
+  const startState = states.find(s => s.isStart);
+  if (!startState) { result.textContent = 'No start state defined.'; return; }
+
+  // DFA simulation (deterministic: one transition per symbol)
+  let current = [startState.id];
+  for (const ch of input) {
+    const next = new Set();
+    current.forEach(sid => {
+      transitions.filter(t => t.from === sid).forEach(t => {
+        const syms = t.symbol.split(',').map(x => x.trim());
+        if (syms.includes(ch)) next.add(t.to);
+      });
+    });
+    current = [...next];
+    if (current.length === 0) break;
+  }
+
+  const accepted = current.some(sid => {
+    const s = states.find(x => x.id === sid);
+    return s && s.isAccept;
+  });
+
+  if (accepted) {
+    result.className = 'sim-result accept';
+    result.textContent = `✓  ACCEPTED  (${input || 'ε'})`;
+  } else {
+    result.className = 'sim-result reject';
+    result.textContent = `✗  REJECTED  (${input || 'ε'})`;
+  }
+}
+document.getElementById('sim-input').addEventListener('keydown', e => { if (e.key === 'Enter') simulate(); });
+
+// ─────────────────────────────────────────────
+//  EXPORT SVG
+// ─────────────────────────────────────────────
+function exportSVG() {
+  const W = wrap.clientWidth, H = wrap.clientHeight;
+  const statesXML = states.map(s => {
+    const accept = s.isAccept ? `<circle cx="${s.x}" cy="${s.y}" r="${R+7}" stroke="#00f5c4" stroke-width="1.5" fill="none"/>` : '';
+    const start = s.isStart ? `<line x1="${s.x-R-28}" y1="${s.y}" x2="${s.x-R}" y2="${s.y}" stroke="#ffc247" stroke-width="2" marker-end="url(#arr)"/>` : '';
+    return `${accept}${start}<circle cx="${s.x}" cy="${s.y}" r="${R}" fill="#141c2e" stroke="#00f5c4" stroke-width="1.5"/><text x="${s.x}" y="${s.y}" text-anchor="middle" dominant-baseline="middle" fill="#c8d6e5" font-size="14" font-family="monospace">${s.label}</text>`;
+  }).join('');
+  const transXML = transitions.map(t => {
+    const f = states.find(x=>x.id===t.from), to2 = states.find(x=>x.id===t.to);
+    if (!f||!to2) return '';
+    if (f.id===to2.id) return `<path d="M ${f.x} ${f.y-R} A 22 22 0 1 1 ${f.x+1} ${f.y-R}" fill="none" stroke="#4a5568" stroke-width="1.5" marker-end="url(#arr)"/><text x="${f.x}" y="${f.y-R-52}" text-anchor="middle" fill="#c8d6e5" font-size="12" font-family="monospace">${t.symbol}</text>`;
+    const hr = transitions.some(x=>x.from===t.to&&x.to===t.from&&x.id!==t.id);
+    const curve = hr?40:0;
+    const dx=to2.x-f.x,dy=to2.y-f.y,dist=Math.sqrt(dx*dx+dy*dy);
+    const nx=-dy/dist,ny=dx/dist;
+    const cx=(f.x+to2.x)/2+nx*curve,cy=(f.y+to2.y)/2+ny*curve;
+    const tAngle=Math.atan2(to2.y-cy,to2.x-cx);
+    const ex=to2.x-Math.cos(tAngle)*R,ey=to2.y-Math.sin(tAngle)*R;
+    const sx2=f.x-Math.cos(Math.atan2(f.y-cy,f.x-cx))*R;
+    const sy2=f.y-Math.sin(Math.atan2(f.y-cy,f.x-cx))*R;
+    const lx=(sx2+2*cx+ex)/4,ly=(sy2+2*cy+ey)/4-14;
+    return `<path d="M ${sx2} ${sy2} Q ${cx} ${cy} ${ex} ${ey}" fill="none" stroke="#4a5568" stroke-width="1.5" marker-end="url(#arr)"/><text x="${lx}" y="${ly}" text-anchor="middle" fill="#c8d6e5" font-size="12" font-family="monospace">${t.symbol}</text>`;
+  }).join('');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" style="background:#0a0c10"><defs><marker id="arr" markerWidth="9" markerHeight="6" refX="9" refY="3" orient="auto"><polygon points="0 0,9 3,0 6" fill="#4a5568"/></marker></defs>${transXML}${statesXML}</svg>`;
+  const blob = new Blob([svg], {type:'image/svg+xml'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'fsm.svg';
+  a.click();
+  toast('SVG exported');
+}
+
+// ─────────────────────────────────────────────
+//  KEYBOARD
+// ─────────────────────────────────────────────
+document.addEventListener('keydown', e => {
+  if (['INPUT','TEXTAREA'].includes(e.target.tagName)) return;
+  if (e.key === 's' || e.key === 'S') setMode('select');
+  if (e.key === 'a' || e.key === 'A') setMode('state');
+  if (e.key === 't' || e.key === 'T') setMode('transition');
+  if (e.key === 'Escape') { clearSelected(); setMode('select'); closeModal(); }
+  if ((e.key === 'Delete' || e.key === 'Backspace') && selected) deleteSelected();
+});
+
+// ─────────────────────────────────────────────
+//  TOAST
+// ─────────────────────────────────────────────
+let toastTimer;
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2000);
+}
+
+// ─────────────────────────────────────────────
+//  INITIAL EXAMPLE
+// ─────────────────────────────────────────────
+function loadExample() {
+  states = [
+    { id: 1, x: 160, y: 200, label: 'q0', isStart: true,  isAccept: false },
+    { id: 2, x: 340, y: 200, label: 'q1', isStart: false, isAccept: false },
+    { id: 3, x: 520, y: 200, label: 'q2', isStart: false, isAccept: true  },
+  ];
+  transitions = [
+    { id: 101, from: 1, to: 2, symbol: 'a', curve: 0 },
+    { id: 102, from: 2, to: 3, symbol: 'b', curve: 0 },
+    { id: 103, from: 1, to: 1, symbol: 'b', curve: 0 },
+    { id: 104, from: 2, to: 2, symbol: 'a', curve: 0 },
+    { id: 105, from: 3, to: 1, symbol: 'a,b', curve: -50 },
+  ];
+  stateCounter = 3;
+  refreshStateList();
+  draw();
+}
+
+loadExample();
+</script>
+</body>
+</html>
